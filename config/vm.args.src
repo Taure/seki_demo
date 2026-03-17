@@ -1,0 +1,7 @@
+## Distributed Erlang is disabled by default.
+## Uncomment the lines below if you need distribution.
+## -sname 'seki_demo'
+## -setcookie seki_demo_cookie
+
++K true
++A30

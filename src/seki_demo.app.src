@@ -1,0 +1,15 @@
+{application, seki_demo, [
+    {description, "Demo app exercising all Seki resilience features with Nova"},
+    {vsn, git},
+    {registered, []},
+    {mod, {seki_demo_app, []}},
+    {applications, [
+        kernel,
+        stdlib,
+        nova,
+        seki
+    ]},
+    {env, []},
+    {modules, []},
+    {licenses, ["Apache-2.0"]}
+]}.
