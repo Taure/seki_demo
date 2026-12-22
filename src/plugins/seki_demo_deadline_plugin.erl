@@ -27,6 +27,8 @@ plugin_info() ->
     #{
         title => <<"Seki Deadline">>,
         version => <<"0.1.0">>,
+        url => <<"https://github.com/Taure/seki_demo">>,
+        authors => [],
         description => <<"Request deadline propagation via Seki">>,
         options => [{timeout, <<"Default timeout ms">>}]
     }.

@@ -31,6 +31,8 @@ plugin_info() ->
     #{
         title => <<"Seki Rate Limit">>,
         version => <<"0.1.0">>,
+        url => <<"https://github.com/Taure/seki_demo">>,
+        authors => [],
         description => <<"Rate limiting via Seki">>,
         options => [{limiter, <<"Seki limiter name">>}]
     }.
