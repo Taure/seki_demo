@@ -76,10 +76,15 @@ setup_health() ->
         check_interval => 15000
     }),
     %% Register a custom check for the "external API"
-    seki_health:register_check(app_health, external_api, fun() ->
-        case seki:state(external_api) of
-            closed -> {healthy, #{state => closed}};
-            half_open -> {degraded, #{state => half_open}};
-            open -> {unhealthy, #{state => open}}
-        end
-    end, #{critical => false}).
+    seki_health:register_check(
+        app_health,
+        external_api,
+        fun() ->
+            case seki:state(external_api) of
+                closed -> {healthy, #{state => closed}};
+                half_open -> {degraded, #{state => half_open}};
+                open -> {unhealthy, #{state => open}}
+            end
+        end,
+        #{critical => false}
+    ).
