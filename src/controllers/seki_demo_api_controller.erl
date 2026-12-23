@@ -40,18 +40,32 @@ gcra_demo(#{req := Req}) ->
     Key = peer_key(Req),
     case seki:check(gcra_limit, Key) of
         {allow, #{remaining := R}} ->
-            json_ok(#{<<"algorithm">> => <<"gcra">>, <<"status">> => <<"allowed">>, <<"remaining">> => R});
+            json_ok(#{
+                <<"algorithm">> => <<"gcra">>, <<"status">> => <<"allowed">>, <<"remaining">> => R
+            });
         {deny, #{retry_after := Ms}} ->
-            {json, 429, #{}, #{<<"algorithm">> => <<"gcra">>, <<"status">> => <<"denied">>, <<"retry_after_ms">> => Ms}}
+            {json, 429, #{}, #{
+                <<"algorithm">> => <<"gcra">>,
+                <<"status">> => <<"denied">>,
+                <<"retry_after_ms">> => Ms
+            }}
     end.
 
 leaky_demo(#{req := Req}) ->
     Key = peer_key(Req),
     case seki:check(leaky_limit, Key) of
         {allow, #{remaining := R}} ->
-            json_ok(#{<<"algorithm">> => <<"leaky_bucket">>, <<"status">> => <<"allowed">>, <<"remaining">> => R});
+            json_ok(#{
+                <<"algorithm">> => <<"leaky_bucket">>,
+                <<"status">> => <<"allowed">>,
+                <<"remaining">> => R
+            });
         {deny, #{retry_after := Ms}} ->
-            {json, 429, #{}, #{<<"algorithm">> => <<"leaky_bucket">>, <<"status">> => <<"denied">>, <<"retry_after_ms">> => Ms}}
+            {json, 429, #{}, #{
+                <<"algorithm">> => <<"leaky_bucket">>,
+                <<"status">> => <<"denied">>,
+                <<"retry_after_ms">> => Ms
+            }}
     end.
 
 rate_limit_status(_Req) ->
@@ -69,16 +83,27 @@ rate_limit_status(_Req) ->
 %%----------------------------------------------------------------------
 
 breaker_call(_Req) ->
-    case seki:call(external_api, fun() ->
-        timer:sleep(50 + rand:uniform(100)),
-        #{<<"data">> => <<"response from external API">>, <<"timestamp">> => os:system_time(millisecond)}
-    end) of
+    case
+        seki:call(external_api, fun() ->
+            timer:sleep(50 + rand:uniform(100)),
+            #{
+                <<"data">> => <<"response from external API">>,
+                <<"timestamp">> => os:system_time(millisecond)
+            }
+        end)
+    of
         {ok, Result} ->
             json_ok(#{<<"status">> => <<"ok">>, <<"result">> => Result});
         {error, circuit_open} ->
-            {json, 503, #{}, #{<<"status">> => <<"circuit_open">>, <<"message">> => <<"External API circuit breaker is open">>}};
+            {json, 503, #{}, #{
+                <<"status">> => <<"circuit_open">>,
+                <<"message">> => <<"External API circuit breaker is open">>
+            }};
         {error, Reason} ->
-            {json, 500, #{}, #{<<"status">> => <<"error">>, <<"reason">> => iolist_to_binary(io_lib:format("~p", [Reason]))}}
+            {json, 500, #{}, #{
+                <<"status">> => <<"error">>,
+                <<"reason">> => iolist_to_binary(io_lib:format("~p", [Reason]))
+            }}
     end.
 
 breaker_fail(_Req) ->
@@ -89,7 +114,10 @@ breaker_fail(_Req) ->
     }).
 
 breaker_slow(_Req) ->
-    seki:call(external_api, fun() -> timer:sleep(3000), ok end),
+    seki:call(external_api, fun() ->
+        timer:sleep(3000),
+        ok
+    end),
     json_ok(#{
         <<"message">> => <<"Injected slow call (3s) into external_api breaker">>,
         <<"state">> => atom_to_binary(seki:state(external_api))
@@ -112,14 +140,19 @@ breaker_reset(_Req) ->
 
 bulkhead_call(#{req := Req}) ->
     Duration = binary_to_integer(cowboy_req:header(<<"x-work-duration">>, Req, <<"200">>)),
-    case seki_bulkhead:call(api_bulkhead, fun() ->
-        timer:sleep(Duration),
-        #{<<"processed">> => true, <<"duration_ms">> => Duration}
-    end) of
+    case
+        seki_bulkhead:call(api_bulkhead, fun() ->
+            timer:sleep(Duration),
+            #{<<"processed">> => true, <<"duration_ms">> => Duration}
+        end)
+    of
         {ok, Result} ->
             json_ok(#{<<"status">> => <<"ok">>, <<"result">> => Result});
         {error, bulkhead_full} ->
-            {json, 503, #{}, #{<<"status">> => <<"bulkhead_full">>, <<"message">> => <<"Too many concurrent requests">>}}
+            {json, 503, #{}, #{
+                <<"status">> => <<"bulkhead_full">>,
+                <<"message">> => <<"Too many concurrent requests">>
+            }}
     end.
 
 bulkhead_status(_Req) ->
@@ -132,24 +165,30 @@ bulkhead_status(_Req) ->
 
 retry_demo(_Req) ->
     Counter = counters:new(1, []),
-    Result = seki_retry:run(retry_demo, fun() ->
-        N = counters:get(Counter, 1),
-        counters:add(Counter, 1, 1),
-        case N < 2 of
-            true -> {error, {attempt, N + 1, failed}};
-            false -> #{<<"success">> => true, <<"attempt">> => N + 1}
-        end
-    end, #{
-        max_attempts => 5,
-        backoff => exponential,
-        base_delay => 50,
-        max_delay => 1000,
-        jitter => full
-    }),
+    Result = seki_retry:run(
+        retry_demo,
+        fun() ->
+            N = counters:get(Counter, 1),
+            counters:add(Counter, 1, 1),
+            case N < 2 of
+                true -> {error, {attempt, N + 1, failed}};
+                false -> #{<<"success">> => true, <<"attempt">> => N + 1}
+            end
+        end,
+        #{
+            max_attempts => 5,
+            backoff => exponential,
+            base_delay => 50,
+            max_delay => 1000,
+            jitter => full
+        }
+    ),
     Attempts = counters:get(Counter, 1),
     case Result of
         {ok, Data} ->
-            json_ok(#{<<"status">> => <<"ok">>, <<"result">> => Data, <<"total_attempts">> => Attempts});
+            json_ok(#{
+                <<"status">> => <<"ok">>, <<"result">> => Data, <<"total_attempts">> => Attempts
+            });
         {error, Reason} ->
             {json, 500, #{}, #{
                 <<"status">> => <<"exhausted">>,
@@ -165,18 +204,21 @@ retry_demo(_Req) ->
 hedge_demo(_Req) ->
     Start = os:system_time(millisecond),
     Counter = counters:new(1, []),
-    Result = seki_hedge:race(fun() ->
-        N = counters:get(Counter, 1),
-        counters:add(Counter, 1, 1),
-        case N of
-            0 ->
-                timer:sleep(500),
-                #{<<"source">> => <<"primary">>, <<"slow">> => true};
-            _ ->
-                timer:sleep(20),
-                #{<<"source">> => <<"backup">>, <<"fast">> => true}
-        end
-    end, #{delay => 100, max_extra => 1}),
+    Result = seki_hedge:race(
+        fun() ->
+            N = counters:get(Counter, 1),
+            counters:add(Counter, 1, 1),
+            case N of
+                0 ->
+                    timer:sleep(500),
+                    #{<<"source">> => <<"primary">>, <<"slow">> => true};
+                _ ->
+                    timer:sleep(20),
+                    #{<<"source">> => <<"backup">>, <<"fast">> => true}
+            end
+        end,
+        #{delay => 100, max_extra => 1}
+    ),
     Duration = os:system_time(millisecond) - Start,
     case Result of
         {ok, Data} ->
@@ -215,7 +257,10 @@ deadline_demo(_Req) ->
                 <<"status">> => <<"within_deadline">>
             });
         {error, deadline_exceeded} ->
-            {json, 504, #{}, #{<<"status">> => <<"deadline_exceeded">>, <<"message">> => <<"Request exceeded deadline">>}}
+            {json, 504, #{}, #{
+                <<"status">> => <<"deadline_exceeded">>,
+                <<"message">> => <<"Request exceeded deadline">>
+            }}
     end.
 
 %%----------------------------------------------------------------------
@@ -227,26 +272,34 @@ resilient_call(_Req) ->
         {error, deadline_exceeded} ->
             {json, 504, #{}, #{<<"error">> => <<"deadline_exceeded">>}};
         ok ->
-            Result = seki_retry:run(resilient, fun() ->
-                seki:call(external_api, fun() ->
-                    case rand:uniform(3) of
-                        1 -> {error, transient_failure};
-                        _ ->
-                            timer:sleep(30 + rand:uniform(70)),
-                            #{<<"data">> => <<"resilient response">>, <<"time">> => os:system_time(millisecond)}
+            Result = seki_retry:run(
+                resilient,
+                fun() ->
+                    seki:call(external_api, fun() ->
+                        case rand:uniform(3) of
+                            1 ->
+                                {error, transient_failure};
+                            _ ->
+                                timer:sleep(30 + rand:uniform(70)),
+                                #{
+                                    <<"data">> => <<"resilient response">>,
+                                    <<"time">> => os:system_time(millisecond)
+                                }
+                        end
+                    end)
+                end,
+                #{
+                    max_attempts => 3,
+                    backoff => exponential,
+                    base_delay => 100,
+                    jitter => full,
+                    retry_on => fun
+                        ({ok, {error, _}}) -> true;
+                        ({error, _}) -> true;
+                        (_) -> false
                     end
-                end)
-            end, #{
-                max_attempts => 3,
-                backoff => exponential,
-                base_delay => 100,
-                jitter => full,
-                retry_on => fun
-                    ({ok, {error, _}}) -> true;
-                    ({error, _}) -> true;
-                    (_) -> false
-                end
-            }),
+                }
+            ),
             case Result of
                 {ok, {ok, Data}} ->
                     json_ok(#{<<"status">> => <<"ok">>, <<"result">> => Data});
@@ -270,17 +323,26 @@ auth_login(_Req) ->
 
 health(_Req) ->
     #{health := Health, checks := Checks} = seki_health:check(app_health),
-    Status = case Health of
-        healthy -> 200;
-        degraded -> 200;
-        unhealthy -> 503
-    end,
-    ChecksJson = maps:fold(fun(Name, {H, Info}, Acc) ->
-        Acc#{atom_to_binary(Name) => #{
-            <<"health">> => atom_to_binary(H),
-            <<"info">> => maps:fold(fun(K, V, A) -> A#{atom_to_binary(K) => format_value(V)} end, #{}, Info)
-        }}
-    end, #{}, Checks),
+    Status =
+        case Health of
+            healthy -> 200;
+            degraded -> 200;
+            unhealthy -> 503
+        end,
+    ChecksJson = maps:fold(
+        fun(Name, {H, Info}, Acc) ->
+            Acc#{
+                atom_to_binary(Name) => #{
+                    <<"health">> => atom_to_binary(H),
+                    <<"info">> => maps:fold(
+                        fun(K, V, A) -> A#{atom_to_binary(K) => format_value(V)} end, #{}, Info
+                    )
+                }
+            }
+        end,
+        #{},
+        Checks
+    ),
     {json, Status, #{}, #{<<"health">> => atom_to_binary(Health), <<"checks">> => ChecksJson}}.
 
 liveness(_Req) ->

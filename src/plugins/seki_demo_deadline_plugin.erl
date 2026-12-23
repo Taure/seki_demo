@@ -11,7 +11,8 @@ pre_request(Req, _Env, Opts, State) ->
             {ok, Req, State};
         Value ->
             case seki_deadline:from_header(Value) of
-                ok -> {ok, Req, State};
+                ok ->
+                    {ok, Req, State};
                 {error, _} ->
                     seki_deadline:set(DefaultTimeout),
                     {ok, Req, State}
@@ -26,6 +27,8 @@ plugin_info() ->
     #{
         title => <<"Seki Deadline">>,
         version => <<"0.1.0">>,
+        url => <<"https://github.com/Taure/seki_demo">>,
+        authors => [],
         description => <<"Request deadline propagation via Seki">>,
         options => [{timeout, <<"Default timeout ms">>}]
     }.
